@@ -1,19 +1,19 @@
-# Salesforce Agentforce — Refund Triage Agent
+# Salesforce refund triage
 
-An open-source **Salesforce Refund Triage Agent** built end-to-end with **Custom Objects**, **Invocable Apex**, **Prompt Builder**, and **Agentforce** to automate return eligibility decisions while enforcing deterministic policy guardrails and human-in-the-loop escalations.
+I built a Salesforce Agentforce assistant to check refund requests against a 30-day return policy. In three test conversations, it approved a $120 request, rejected an $85 request after 45 days and referred a $350 request for review because it exceeded the $200 approval limit.
 
----
+Agentforce collects the order number, purchase date and refund amount. Apex applies the return policy and records the outcome in `Return_Request__c`. Prompt Builder uses that decision and its reason to draft the reply.
 
-## Architecture & Policy Rules
+## How the policy works
 
-Every refund inquiry is evaluated deterministically in Apex (`ReturnEligibilityService`) before the LLM formats the customer-facing reply via Prompt Builder (`Refund Decision Summary`), preventing hallucinated approvals or policy breaches.
+`ReturnEligibilityService` applies the first matching rule. For example, a valid $250 request made 35 days after purchase falls outside the return window.
 
-| Policy Condition | Decision | Automated System Action |
-|---|---|---|
-| Purchased within **30 days** and refund **≤ \$200** (valid order number) | `Approved` | Logged on `Return_Request__c` and confirmed to customer with exact policy reason |
-| Purchased **more than 30 days** ago | `Rejected` | Logged on `Return_Request__c` and declined with 30-day return window explanation |
-| Refund **over \$200** | `Escalated` | **Never auto-approved**; logged as `Escalated` and handed to a human specialist |
-| **Order number missing** (or unclear request details) | `Escalated` | Logged as `Escalated` and handed to a human specialist for verification |
+| Order | Condition | Decision |
+| --- | --- | --- |
+| 1 | Missing order number, date or amount, a future purchase date or a non-positive amount | Escalate for review |
+| 2 | Purchase more than 30 days ago | Reject |
+| 3 | Refund over $200 | Escalate for review |
+| 4 | All remaining requests | Approve |
 
 ### Repository Components
 - **Custom Object:** [`Return_Request__c`](force-app/main/default/objects/Return_Request__c/Return_Request__c.object-meta.xml) (`Order_Number__c`, `Refund_Amount__c`, `Purchase_Date__c`, `Status__c`)
